@@ -364,9 +364,13 @@ const KEY={
 };
 async function readText(file){
   const buf=await file.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);
-  if(t.includes('�'))t=new TextDecoder('windows-1252').decode(buf);
-  return t.replace(/^﻿/,'');
+  if(t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(buf);
+  return t.replace(/^\uFEFF/,'');
 }
+// CSV: aceita ponto e vírgula, vírgula ou tab (Excel "CSV UTF-8", "CSV (separado por vírgulas)" etc.)
+function parseCSV(t){const l=(t.split(/\r?\n/).find(x=>x.trim())||'');const cnt=c=>l.split(c).length-1;
+  const d=[';',',','\t'].sort((a,b)=>cnt(b)-cnt(a))[0];
+  return Papa.parse(t,{delimiter:d,header:true,skipEmptyLines:true,transformHeader:x=>x.replace(/^\uFEFF/,'').trim()}).data}
 function detect(h){
   const s=h.join('|');
   if(s.includes('Pontuação')&&s.includes('Esforço'))return'pal';
@@ -385,7 +389,7 @@ async function importFiles(files){
         const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const sh=wb.Sheets[wb.SheetNames[0]];
         recs=XLSX.utils.sheet_to_json(sh,{defval:'',raw:true});
       }else{
-        const t=await readText(f);recs=Papa.parse(t,{delimiter:';',header:true,skipEmptyLines:true,transformHeader:h=>h.trim()}).data;
+        const t=await readText(f);recs=parseCSV(t);
       }
       if(!recs.length){w(`⚠ ${f.name}: arquivo vazio`);continue}
       if(isEFC(Object.keys(recs[0]))){await importEFCrecs(recs,base||baseNome(f.name),w);buildE();continue}
@@ -1904,7 +1908,7 @@ function vEImp(){
   const d=$('#dropE'),fi=$('#impFileE');fi.onchange=()=>importE([...fi.files]);
   d.ondragover=e=>{e.preventDefault();d.classList.add('hov')};d.ondragleave=()=>d.classList.remove('hov');d.ondrop=e=>{e.preventDefault();d.classList.remove('hov');importE([...e.dataTransfer.files])}}
 async function readRecs(f){if(/\.xlsx?$/i.test(f.name)){const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:true})}
-  const t=await readText(f);return Papa.parse(t,{delimiter:'',header:true,skipEmptyLines:true}).data}
+  const t=await readText(f);return parseCSV(t)}
 async function importE(files){const log=$('#impLogE');const w=t=>{log.textContent+=t+'\n';log.scrollTop=1e9};
   for(const f of files){try{const recs=await readRecs(f);if(!recs.length){w(`⚠ ${f.name}: vazio`);continue}
       if(!isEFC(Object.keys(recs[0]))){w(`⚠ ${f.name}: não parece um 03.11.20 (faltam as colunas Mapa/Fase/HrOper)`);continue}
