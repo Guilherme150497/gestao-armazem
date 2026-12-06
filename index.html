@@ -284,7 +284,7 @@ const SUPABASE_ANON_KEY='sb_publishable_eK881jfraD_8mZsgL63Lsw_OX2mehy3';
 const BASES={PM:'Pará de Minas',LP:'Lagoa da Prata',AB:'Abaeté'};
 const MESES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const DSEM=['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
-const DEFCFG={metaEff:0.85,metaErro:0.05,minPalComp:10,tipoMont:{},embMult:{'018 - GARRAFA INTEIRA':2,'020 - LONG-NECK':2},embV:2,metaOcup:0.85,pesos:{eff:35,erro:30,pal:20,itens:15},maxEsfMin:120,minPalRank:20,quedaPct:0.15,janRec:14,janBase:56,jornadaPadrao:7.33,jornadas:{},gapMaxMin:60,pausaMin:5,efc:{meta:{def:0.96,PM:0.96,LP:0.96,AB:0.96},mat:{def:'07:00'},lim:'06:00',recRet:true,frota:'Padronizada',efdMeta:{def:0.96,PM:0.96,LP:0.96,AB:0.96},desc:{def:'21:00'},ti:{meta:{ti:30,fis:15,fin:15},pct:{ti:0.92,fis:0.91,fin:0.91},min:3,max:180,rec:false},motNomes:{}}};
+const DEFCFG={metaEff:0.85,metaErro:0.05,minPalComp:10,tipoMont:{},embMult:{'018 - GARRAFA INTEIRA':2,'020 - LONG-NECK':2},embV:2,metaOcup:0.85,pesos:{eff:30,erro:25,pal:15,itens:15,pts:15},maxEsfMin:120,minPalRank:20,quedaPct:0.15,janRec:14,janBase:56,jornadaPadrao:7.33,jornadas:{},gapMaxMin:60,pausaMin:5,efc:{meta:{def:0.96,PM:0.96,LP:0.96,AB:0.96},mat:{def:'07:00'},lim:'06:00',recRet:true,frota:'Padronizada',efdMeta:{def:0.96,PM:0.96,LP:0.96,AB:0.96},desc:{def:'21:00'},ti:{meta:{ti:30,fis:15,fin:15},pct:{ti:0.92,fis:0.91,fin:0.91},min:3,max:180,rec:false},motNomes:{}}};
 let CFG=JSON.parse(JSON.stringify(DEFCFG));
 const STORE=new Map(); // id -> {id,tipo,base,mes,dados}
 let M={P:[],I:[],O:[],pal:new Map(),prod:new Map(),usr:new Map(),nmIt:new Map(),first:new Map()};
@@ -340,7 +340,7 @@ async function loadAll(){
   if(SB){rows=await sbAll()} // modo publicado: dados só no Supabase (sem cópia local no navegador)
   else{IDB=await idbOpen();rows=await idbAll()}
   STORE.clear();for(const r of rows)STORE.set(r.id,r);
-  const c=STORE.get('cfg');if(c)CFG=Object.assign(JSON.parse(JSON.stringify(DEFCFG)),c.dados,{pesos:Object.assign({},DEFCFG.pesos,c.dados.pesos||{}),embMult:c.dados.embV===2?Object.assign({},DEFCFG.embMult,c.dados.embMult||{}):Object.assign({},DEFCFG.embMult),embV:2,tipoMont:c.dados.tipoMont||{},efc:Object.assign(JSON.parse(JSON.stringify(DEFCFG.efc)),c.dados.efc||{})});
+  const c=STORE.get('cfg');if(c)CFG=Object.assign(JSON.parse(JSON.stringify(DEFCFG)),c.dados,{pesos:c.dados.pesos&&c.dados.pesos.pts!=null?Object.assign({},DEFCFG.pesos,c.dados.pesos):Object.assign({},DEFCFG.pesos),embMult:c.dados.embV===2?Object.assign({},DEFCFG.embMult,c.dados.embMult||{}):Object.assign({},DEFCFG.embMult),embV:2,tipoMont:c.dados.tipoMont||{},efc:Object.assign(JSON.parse(JSON.stringify(DEFCFG.efc)),c.dados.efc||{})});
 }
 async function saveCfg(){await put({id:'cfg',tipo:'cfg',base:'*',mes:'*',dados:CFG})}
 const rowsOf=(tipo,base,mes)=>{const out=[];for(const o of STORE.values())if(o.tipo===tipo&&o.base===base&&o.mes===mes)out.push(...o.dados);return out};
@@ -1145,10 +1145,10 @@ function vPlan(){
 function rankRows(ps){
   const tot=ps.length;const us=byUser(ps);const el=us.filter(u=>u.n>=CFG.minPalRank&&u.comp);
   const mx=k=>Math.max(...el.map(u=>u[k]||0),0)||1;const mP=mx('n'),mL=mx('lin'),mE=Math.max(...el.map(u=>u.errPct||0),0);
-  const W=CFG.pesos,sw=W.eff+W.erro+W.pal+W.itens||1;
+  const W=CFG.pesos,sw=W.eff+W.erro+W.pal+W.itens+(W.pts||0)||1;const mS=mx('sp');
   for(const u of us){u.pctN=tot?u.n/tot:0;
-    u.sEff=(u.effPal||0)*100;u.sErro=mE?(1-(u.errPct||0)/mE)*100:100;u.sPal=u.n/mP*100;u.sIt=u.lin/mL*100;
-    u.score=u.n>=CFG.minPalRank&&u.comp?(u.sEff*W.eff+u.sErro*W.erro+u.sPal*W.pal+u.sIt*W.itens)/sw:null}
+    u.sEff=(u.effPal||0)*100;u.sErro=mE?(1-(u.errPct||0)/mE)*100:100;u.sPal=u.n/mP*100;u.sIt=u.lin/mL*100;u.sPts=(u.sp||0)/mS*100;
+    u.score=u.n>=CFG.minPalRank&&u.comp?(u.sEff*W.eff+u.sErro*W.erro+u.sPal*W.pal+u.sIt*W.itens+u.sPts*(W.pts||0))/sw:null}
   us.sort((a,b)=>(b.score??-1)-(a.score??-1));us.forEach((u,i)=>u.pos=u.score!=null?i+1:'–');return us;
 }
 function vRank(){
@@ -1160,6 +1160,7 @@ function vRank(){
   • <b>Qualidade (${W.erro}%)</b>: 100 × (1 − % pal. com erro ÷ maior % entre os ajudantes) — quem não errou tira 100<br>
   • <b>Paletes (${W.pal}%)</b>: paletes do ajudante ÷ maior quantidade × 100<br>
   • <b>Itens (${W.itens}%)</b>: itens do ajudante ÷ maior quantidade × 100<br>
+  • <b>Pontos (${W.pts}%)</b>: pontos montados (Σ Pontuação = tempo padrão do sistema) do ajudante ÷ maior quantidade × 100 — mede o volume de trabalho, não só a quantidade de paletes<br>
   Só entra no ranking quem montou pelo menos <b>${CFG.minPalRank} paletes</b> no período.</div>
   <div class="grid k6">${el.slice(0,3).map((u,i)=>`<div class="kpi ac" style="cursor:pointer" onclick="openFicha('${u.key}')"><div class="l">${md(i)} ${i+1}º lugar</div><div class="v" style="font-size:22px">${esc(u.nome)}</div><div class="s">Nota <b>${nf(u.score,1)}</b> · ${nf(u.n)} paletes · ${pf(u.effPal)} efic. · ${pf(u.errPct,1)} erro</div></div>`).join('')}</div>
   <div class="card mt">${info('Tabela pronta para apresentar ou mandar no grupo. Mesmas variáveis e pesos do ranking. Baixe ou copie como imagem.')}<div class="flex" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Ranking para apresentar</h3><div class="flex"><button class="btn pri" onclick="imgEl('rkImg','Ranking_'+(F.b||'COBEB')+'_'+F.de+'_'+F.ate+'.png')">⤓ Baixar imagem</button><button class="btn" onclick="imgEl('rkImg','',1)">⧉ Copiar</button><button class="btn pri" onclick="rankPPT()">⤓ PowerPoint</button></div></div>
@@ -1173,15 +1174,15 @@ function vRank(){
       <td><span class="rpill" style="background:${x.errPct<=CFG.metaErro/2?'#22c55e':x.errPct<=CFG.metaErro?'#f59e0b':'#ef4444'}">${pf(x.errPct,1)}</span></td>
       <td>${nf(x.palH,1)}</td><td>${nf(x.hlH,1)}</td></tr>`).join('')}
     </tbody><tfoot><tr><td></td><td class="rnm">FILIAL</td><td></td><td>${nf(rkA.n)}</td><td>${nf(rkA.lin)}</td><td><span class="rpill" style="background:${rkA.effPal>=CFG.metaEff?'#22c55e':'#ef4444'}">${pf(rkA.effPal,0)}</span></td><td><span class="rpill" style="background:${rkA.errPct<=CFG.metaErro?'#22c55e':'#ef4444'}">${pf(rkA.errPct,1)}</span></td><td>${nf(rkA.palH,1)}</td><td>${nf(rkA.hlH,1)}</td></tr></tfoot></table>
-    <div class="rdf">Nota 0–100 = Eficiência ${W.eff}% · Qualidade ${W.erro}% · Paletes ${W.pal}% · Itens ${W.itens}% · Eficientes = paletes montados dentro do tempo do sistema (meta ${pf(CFG.metaEff,0)}) · Erro = % paletes com erro (meta ≤ ${pf(CFG.metaErro,0)}) · mínimo ${CFG.minPalRank} paletes</div>
+    <div class="rdf">Nota 0–100 = Eficiência ${W.eff}% · Qualidade ${W.erro}% · Paletes ${W.pal}% · Itens ${W.itens}% · Pontos ${W.pts}% · Eficientes = paletes montados dentro do tempo do sistema (meta ${pf(CFG.metaEff,0)}) · Erro = % paletes com erro (meta ≤ ${pf(CFG.metaErro,0)}) · mínimo ${CFG.minPalRank} paletes</div>
    </div></div></div>
   <div class="card mt">${info('Barra empilhada mostra quanto cada critério contribuiu para a nota. Clique para a ficha.')}<h3>Composição da nota <small>clique</small></h3><div class="ch t"><canvas id="c1"></canvas></div></div>
   <div class="card mt"><h3>Ranking completo</h3>${table('tR',[
     {k:'pos',t:'#',f:(v,r)=>`${typeof v==='number'?md(v-1):''} ${v}`,sv:r=>typeof r.pos==='number'?-r.pos:-999},{k:'nome',t:'Ajudante',f:uLink},{k:'score',t:'Nota',n:1,f:(v,r)=>v==null?`<span class="pill p-n">${r.comp?'poucos paletes':'eventual'}</span>`:`<b>${nf(v,1)}</b>`,bar:'#f5b800'},
     {k:'n',t:'Paletes',n:1,f:v=>nf(v)},{k:'lin',t:'Itens',n:1,f:v=>nf(v)},{k:'errP',t:'Pal. c/ erro',n:1},{k:'errPct',t:'% erro',n:1,f:v=>pill(v,CFG.metaErro,1,2)},{k:'effPal',t:'% Efic.',n:1,f:v=>pill(v,CFG.metaEff)},
-    {k:'sEff',t:'Pts efic.',n:1,f:v=>nf(v,0)},{k:'sErro',t:'Pts qualid.',n:1,f:v=>nf(v,0)},{k:'sPal',t:'Pts paletes',n:1,f:v=>nf(v,0)},{k:'sIt',t:'Pts itens',n:1,f:v=>nf(v,0)}],us,{sort:0})}</div>`;
-  const sw=W.eff+W.erro+W.pal+W.itens||1;
-  chart('c1',{type:'bar',data:{labels:el.map(u=>u.nome),datasets:[['sEff','Eficiência',W.eff,'#22c55e'],['sErro','Qualidade',W.erro,'#3b82f6'],['sPal','Paletes',W.pal,'#f5b800'],['sIt','Itens',W.itens,'#22d3ee']].map(([k,l,w,c])=>({label:l,data:el.map(u=>u[k]*w/sw),backgroundColor:c}))},options:{indexAxis:'y',scales:{x:{stacked:true,max:100},y:{stacked:true}}},onClick:i=>openFicha(el[i].key)});
+    {k:'sEff',t:'Pts efic.',n:1,f:v=>nf(v,0)},{k:'sErro',t:'Pts qualid.',n:1,f:v=>nf(v,0)},{k:'sPal',t:'Pts paletes',n:1,f:v=>nf(v,0)},{k:'sIt',t:'Pts itens',n:1,f:v=>nf(v,0)},{k:'sPts',t:'Pts pontos',n:1,f:v=>nf(v,0)}],us,{sort:0})}</div>`;
+  const sw=W.eff+W.erro+W.pal+W.itens+(W.pts||0)||1;
+  chart('c1',{type:'bar',data:{labels:el.map(u=>u.nome),datasets:[['sEff','Eficiência',W.eff,'#22c55e'],['sErro','Qualidade',W.erro,'#3b82f6'],['sPal','Paletes',W.pal,'#f5b800'],['sIt','Itens',W.itens,'#22d3ee'],['sPts','Pontos',W.pts||0,'#a78bfa']].map(([k,l,w,c])=>({label:l,data:el.map(u=>u[k]*w/sw),backgroundColor:c}))},options:{indexAxis:'y',scales:{x:{stacked:true,max:100},y:{stacked:true}}},onClick:i=>openFicha(el[i].key)});
 }
 
 /* =========================== DESTAQUES DO MÊS (pódio + PowerPoint) =========================== */
@@ -1222,7 +1223,7 @@ function vDest(){
    <div class="fld"><label>&nbsp;</label><button class="btn pri" style="font-size:15px;padding:10px 16px" onclick="gerarPPT()">⤓ Gerar PowerPoint (2 slides)</button></div></div></div>
   ${F.b?'':'<div class="evn">⚠ Filtro em <b>Todas as bases</b> — selecione a base no topo para o pódio de cada filial.</div>'}
   <div class="slide"><div class="sh"><div class="st1">DESTAQUES DO MÊS · RANKING DE MONTAGEM</div><div class="st2">${mt} · ${bn}</div></div>${podiumHTML(rk,stR)}
-   <div class="sft">Nota 0–100: Eficiência ${CFG.pesos.eff}% · Qualidade ${CFG.pesos.erro}% · Paletes ${CFG.pesos.pal}% · Itens ${CFG.pesos.itens}% · mínimo ${CFG.minPalRank} paletes no mês</div></div>
+   <div class="sft">Nota 0–100: Eficiência ${CFG.pesos.eff}% · Qualidade ${CFG.pesos.erro}% · Paletes ${CFG.pesos.pal}% · Itens ${CFG.pesos.itens}% · Pontos ${CFG.pesos.pts}% · mínimo ${CFG.minPalRank} paletes no mês</div></div>
   <div class="slide mt"><div class="sh"><div class="st1">DESTAQUES EM QUALIDADE · ERROS DE MONTAGEM</div><div class="st2">${mt} · ${bn} · filial ${pf(a.errPct,2)} de paletes com erro (meta ≤ ${pf(CFG.metaErro,0)})</div></div>${podiumHTML(er,stE)}
    <div class="sft">Menor % de paletes com erro no mês · desempate: mais paletes montados · mínimo ${CFG.minPalRank} paletes · eventuais fora</div></div>`;
   window._dest={rk,er,mt,bn,a,m};
@@ -1253,7 +1254,7 @@ async function gerarPPT(){
     }
     s.addText(foot,{x:0.5,y:7.1,w:12.3,h:0.35,fontSize:11,color:'6F82AB',align:'center',fontFace:'Segoe UI'});
   };
-  mk('DESTAQUES DO MÊS · RANKING DE MONTAGEM',`${mt} · ${bn}`,rk,stR,`Nota 0–100: Eficiência ${CFG.pesos.eff}% · Qualidade ${CFG.pesos.erro}% · Paletes ${CFG.pesos.pal}% · Itens ${CFG.pesos.itens}% · mínimo ${CFG.minPalRank} paletes no mês`);
+  mk('DESTAQUES DO MÊS · RANKING DE MONTAGEM',`${mt} · ${bn}`,rk,stR,`Nota 0–100: Eficiência ${CFG.pesos.eff}% · Qualidade ${CFG.pesos.erro}% · Paletes ${CFG.pesos.pal}% · Itens ${CFG.pesos.itens}% · Pontos ${CFG.pesos.pts}% · mínimo ${CFG.minPalRank} paletes no mês`);
   mk('DESTAQUES EM QUALIDADE · ERROS DE MONTAGEM',`${mt} · ${bn} · filial ${pf(a.errPct,2)} de paletes com erro (meta ≤ ${pf(CFG.metaErro,0)})`,er,stE,'Menor % de paletes com erro no mês · desempate: mais paletes montados · mínimo '+CFG.minPalRank+' paletes');
   await pp.writeFile({fileName:`Destaques_Picking_${(F.b||'COBEB')}_${m}.pptx`});toast('PowerPoint gerado');
 }
@@ -1283,7 +1284,7 @@ async function rankPPT(){
     part.forEach((x,k)=>{const y=Y0+RH*(k+1)+0.04,d=RH-0.08,cx=X0+(cols[0]-d)/2;const f=fotoOf(x.u);
       if(f)s.addImage({data:f.replace(/^data:/,''),x:cx,y,w:d,h:d,rounding:true});
       else{s.addShape(pp.ShapeType.ellipse,{x:cx,y,w:d,h:d,fill:{color:'1B2848'},line:{color:'F5B800',width:1}});s.addText(ini(x.nome),{x:cx,y,w:d,h:d,fontSize:9,bold:true,color:'9FB0D3',align:'center',valign:'middle',margin:0})}});
-    s.addText(`Nota 0–100 = Eficiência ${W.eff}% · Qualidade ${W.erro}% · Paletes ${W.pal}% · Itens ${W.itens}% · Eficientes = paletes no tempo do sistema (meta ${pf(CFG.metaEff,0)}) · Erro = % paletes com erro (meta ≤ ${pf(CFG.metaErro,0)}) · WNP = HL ÷ hora trabalhada · mínimo ${CFG.minPalRank} paletes`,{x:0.4,y:7.05,w:12.5,h:0.35,fontSize:10,color:'6F82AB',align:'center'});
+    s.addText(`Nota 0–100 = Eficiência ${W.eff}% · Qualidade ${W.erro}% · Paletes ${W.pal}% · Itens ${W.itens}% · Pontos ${W.pts}% · Eficientes = paletes no tempo do sistema (meta ${pf(CFG.metaEff,0)}) · Erro = % paletes com erro (meta ≤ ${pf(CFG.metaErro,0)}) · WNP = HL ÷ hora trabalhada · mínimo ${CFG.minPalRank} paletes`,{x:0.4,y:7.05,w:12.5,h:0.35,fontSize:10,color:'6F82AB',align:'center'});
   }
   await pp.writeFile({fileName:`Ranking_Picking_${F.b||'COBEB'}_${F.de}_${F.ate}.pptx`});toast('PowerPoint gerado');
 }
@@ -1485,11 +1486,13 @@ function vGer(){
     <tr><td>% Paletes eficientes (meta)</td><td class="n">${inp('gMetaEff',CFG.metaEff*100)} %</td></tr>
     <tr><td>% Paletes com erro (máximo)</td><td class="n">${inp('gMetaErro',CFG.metaErro*100,0.1)} %</td></tr>
     <tr><td>Ocupação da jornada (meta)</td><td class="n">${inp('gMetaOcup',CFG.metaOcup*100)} %</td></tr></table></div>
-   <div class="card">${info('Pesos relativos — não precisam somar 100, o sistema normaliza.')}<h3>Pesos do ranking</h3><table>
-    <tr><td>Eficiência de montagem</td><td class="n">${inp('gWeff',CFG.pesos.eff)}</td></tr>
-    <tr><td>Paletes com erro (qualidade)</td><td class="n">${inp('gWerro',CFG.pesos.erro)}</td></tr>
-    <tr><td>Paletes montados</td><td class="n">${inp('gWpal',CFG.pesos.pal)}</td></tr>
-    <tr><td>Itens montados</td><td class="n">${inp('gWit',CFG.pesos.itens)}</td></tr>
+   <div class="card">${info('Quanto cada critério vale na nota do ranking (0 a 100). A soma dos 5 pesos tem que dar 100%.\nPontos montados = soma da Pontuação (tempo padrão do sistema) dos paletes — mede o volume de trabalho.')}<h3>Pesos do ranking <small id="wTot"></small></h3><table>
+    <tr><td>Eficiência de montagem <small style="color:var(--mut)">(% paletes no tempo)</small></td><td class="n">${inp('gWeff',CFG.pesos.eff)} %</td></tr>
+    <tr><td>Qualidade <small style="color:var(--mut)">(paletes com erro)</small></td><td class="n">${inp('gWerro',CFG.pesos.erro)} %</td></tr>
+    <tr><td>Paletes montados</td><td class="n">${inp('gWpal',CFG.pesos.pal)} %</td></tr>
+    <tr><td>Itens montados</td><td class="n">${inp('gWit',CFG.pesos.itens)} %</td></tr>
+    <tr><td>Pontos montados <small style="color:var(--mut)">(Σ Pontuação)</small></td><td class="n">${inp('gWpts',CFG.pesos.pts)} %</td></tr>
+    <tr><td><b>Total</b></td><td class="n"><b id="wSum"></b></td></tr>
     <tr><td>Mínimo de paletes para entrar no ranking</td><td class="n">${inp('gMinPal',CFG.minPalRank)}</td></tr>
     <tr><td>Mínimo de paletes no período para entrar nos comparativos</td><td class="n">${inp('gMinComp',CFG.minPalComp)}</td></tr></table></div>
    <div class="card"><h3>Parâmetros de cálculo</h3><table>
@@ -1533,14 +1536,19 @@ function vGer(){
    <div class="tw" style="max-height:460px"><table><thead><tr><th>Embalagem</th><th class="n">Fator 01.11 (un)</th><th class="n">Fator Hecto 01.11</th><th class="n">Caixas no histórico</th><th class="n">Multiplicador</th><th class="n">Un. por caixa</th><th class="n">HL por caixa</th></tr></thead><tbody>
    ${embs.map(e=>`<tr><td>${esc(e.e)}</td><td class="n">${nf(e.f)}</td><td class="n">${nf(e.hl,5)}</td><td class="n">${nf(e.cx)}</td><td class="n"><input type="number" step="0.5" class="emIn" data-e="${esc(e.e)}" value="${CFG.embMult[e.e]||1}" style="width:70px;${(CFG.embMult[e.e]||1)!=1?'border-color:var(--ac);background:#3b2a00':''}"></td><td class="n">${nf(e.f*(CFG.embMult[e.e]||1))}</td><td class="n">${nf(e.hl*(CFG.embMult[e.e]||1),5)}</td></tr>`).join('')}
    </tbody></table></div><div class="flex mt"><button class="btn pri" onclick="salvarGer()">💾 Salvar conversão e recalcular HL</button></div></div>`;
+  wSumUpd();['gWeff','gWerro','gWpal','gWit','gWpts'].forEach(id=>{const e=document.getElementById(id);if(e)e.oninput=wSumUpd});
 }
+function wSumUpd(){const s=['gWeff','gWerro','gWpal','gWit','gWpts'].reduce((a,id)=>a+(Number((document.getElementById(id)||{}).value)||0),0);const ok=Math.abs(s-100)<0.01;
+  const el=document.getElementById('wSum');if(el){el.textContent=nf(s,0)+' %';el.style.color=ok?'var(--ok)':'var(--bad)'}const t=document.getElementById('wTot');if(t)t.innerHTML=ok?'<span style="color:var(--ok)">✔ soma 100%</span>':`<span style="color:var(--bad)">soma ${nf(s,0)}% — precisa dar 100%</span>`}
 async function salvarGer(){
   const g=id=>{const e=document.getElementById(id);return e?Number(e.value):null};
+  const _w=document.getElementById('gWpts')?{eff:g('gWeff'),erro:g('gWerro'),pal:g('gWpal'),itens:g('gWit'),pts:g('gWpts')}:null;
+  if(_w){const _s=_w.eff+_w.erro+_w.pal+_w.itens+_w.pts;if(Math.abs(_s-100)>0.01){toast(`Os pesos do ranking somam ${_s}% — ajuste para dar 100%`);$('#gWeff').scrollIntoView({block:'center'});return}}
   if(document.getElementById('gMinComp'))CFG.minPalComp=g('gMinComp');if(document.getElementById('gPausa'))CFG.pausaMin=g('gPausa');
   document.querySelectorAll('.tmSel').forEach(i=>{if(i.value)CFG.tipoMont[i.dataset.u]=i.value;else delete CFG.tipoMont[i.dataset.u]});
   document.querySelectorAll('.emIn').forEach(i=>{const v=Number(i.value);if(v>0)CFG.embMult[i.dataset.e]=v});
   Object.assign(CFG,{metaEff:g('gMetaEff')/100,metaErro:g('gMetaErro')/100,metaOcup:g('gMetaOcup')/100,minPalRank:g('gMinPal'),maxEsfMin:g('gMaxEsf'),quedaPct:g('gQueda')/100,janRec:g('gJanR'),janBase:g('gJanB'),gapMaxMin:g('gGap'),jornadaPadrao:g('gJor')});
-  CFG.pesos={eff:g('gWeff'),erro:g('gWerro'),pal:g('gWpal'),itens:g('gWit')};
+  if(_w)CFG.pesos=_w;
   document.querySelectorAll('.jIn').forEach(i=>{const v=Number(i.value);if(i.value&&v>0)CFG.jornadas[i.dataset.u]=v;else delete CFG.jornadas[i.dataset.u]});
   try{await saveCfg();build();toast('Configurações salvas');render()}catch(e){toast('Erro ao salvar: '+e.message)}
 }
