@@ -1564,6 +1564,10 @@ async function usrAdd(){
   const vincular=async()=>{const {data,error}=await SB.rpc('picking_vincular',{p_email:email,p_nome:nome,p_perfil:perfil});if(error)throw error;return data};
   const fim=t=>{toast(t);$('#nuN').value=$('#nuE').value=$('#nuS').value='';usrLoad()};
   try{
+    // 0) caminho principal: cria/libera direto no banco, sem enviar e-mail (função picking_criar_usuario)
+    {const {data,error}=await SB.rpc('picking_criar_usuario',{p_email:email,p_senha:senha||'',p_nome:nome,p_perfil:perfil});
+     if(!error)return fim(data==='novo'?`Usuário ${nome} cadastrado — informe o e-mail e a senha inicial a ele`:`${nome} já tinha conta — acesso liberado com a senha que ele já usa`);
+     if(!/picking_criar_usuario|PGRST202|function/i.test(error.message+(error.code||'')))throw error}
     // 1) e-mail que já tem conta no Supabase (ex.: usuário do CheckList) → só libera o acesso, mantém a senha dele
     if(await vincular())return fim(`${nome} já tinha conta — acesso liberado. Ele entra com a MESMA senha que já usa (ex.: no CheckList).`);
     // 2) e-mail novo → cria a conta com a senha inicial
