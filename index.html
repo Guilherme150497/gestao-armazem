@@ -1821,8 +1821,9 @@ function parseEFC(recs){
     let o=out.get(mp);if(!o){o={mapa:mp,em:null,emE:null,placa:'',frota:'',tipo:'',mot:'',veic:'',ph:{},usr:'',cx:0,ng:0,motivo:''};out.set(mp,o)}
     const em=XD(g(r,'Emissao'));
     if(fase==='Emitido')o.emE=em;else if(em!=null&&(o.em==null||fase==='Carregado'))o.em=em;
-    if(!o.placa)o.placa=String(g(r,'Placa')||'');if(!o.frota)o.frota=String(g(r,'Frota Mapa')||'');if(!o.tipo)o.tipo=String(g(r,'Tipo Mapa')||'');
-    if(!o.veic)o.veic=String(g(r,'Veiculo')||'');if(!o.mot){const m=g(r,'Motorista');if(m&&m!=='0')o.mot=String(m)}
+    const fCar=fase==='Carregado';/* placa/veículo/motorista valem os do Carregado (troca de veículo depois de gerar o mapa) */
+    if(!o.placa||fCar)o.placa=String(g(r,'Placa')||o.placa||'');if(!o.frota||fCar)o.frota=String(g(r,'Frota Mapa')||o.frota||'');if(!o.tipo)o.tipo=String(g(r,'Tipo Mapa')||'');
+    if(!o.veic||fCar)o.veic=String(g(r,'Veiculo')||o.veic||'');{const m=g(r,'Motorista');if(m&&m!=='0'&&(!o.mot||fCar))o.mot=String(m)}
     const t=XDT(g(r,'DtOper'),g(r,'HrOper'));const ng=/n[aã]o gera/i.test(fase);const k=FASEK[fase]||(ng?'ngT':null);
     if(k&&t!=null&&(o.ph[k]==null||t>o.ph[k]))o.ph[k]=t;
     if(ng)o.ng=1;
