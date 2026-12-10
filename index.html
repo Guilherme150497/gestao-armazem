@@ -1843,7 +1843,11 @@ async function importEFCrecs(recs,base,w){
 
 /* ---- classificação ---- */
 function cfgE(){return CFG.efc}
-function clsE(o){const c=cfgE(),em0=Date.UTC(+o.d.slice(0,4),+o.d.slice(5,7)-1,+o.d.slice(8,10));
+function clsE(o){const c=cfgE();
+  /* mapa adiado: emitido para um dia, mas saiu em dia posterior e foi carregado antes do limite desse dia → conta no dia da saída */
+  if(!o.dEm)o.dEm=o.d;o.d=o.dEm;o.adi=false;
+  if(o.sai!=null&&o.car!=null){const ds=isoMs(o.sai);if(ds>o.dEm){const s0=Date.UTC(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10));if(o.car<=s0+hmMs(c.lim)){o.d=ds;o.adi=true}}}
+  const em0=Date.UTC(+o.d.slice(0,4),+o.d.slice(5,7)-1,+o.d.slice(8,10));
   o.em0=em0;o.lim=em0+hmMs(c.lim);o.mat=em0+hmMs(c.mat[o.b]||c.mat.def);o.atr=0;o.hc=o.car!=null?(o.car-em0)/36e5:null;o.recProv=false;
   if(o.car==null){o.st=o.ng?'NG':'SC';return clsE2(o)}
   const mesmoDia=o.car>=em0&&o.car<em0+864e5;
@@ -1978,7 +1982,7 @@ function tabMapas(id,rows,opt={}){return table(id,[
 /* ---- modais ---- */
 function openMapa(b,mp){const o=E.find(x=>x.b===b&&x.mapa===mp);if(!o)return;
   const ph=Object.keys(FASEN).filter(k=>o[k]!=null).sort((x,y)=>o[x]-o[y]);
-  const exp={OK:`Carregado em <b>${dtF(o.car)}</b>, antes do limite <b>${dtF(o.lim)}</b> → <b style="color:var(--ok)">OK</b>.`,
+  const exp={OK:`Carregado em <b>${dtF(o.car)}</b>, antes do limite <b>${dtF(o.lim)}</b> → <b style="color:var(--ok)">OK</b>.${o.adi?` <br><b>Mapa adiado:</b> emitido para ${brD(o.dEm)}, mas saiu em ${brD(o.d)}. Conta no dia da saída.`:''}`,
     NOK:`Carregado em <b>${dtF(o.car)}</b>, <b>${minF(o.atr)}</b> depois do limite <b>${dtF(o.lim)}</b> → <b style="color:var(--bad)">NOK</b>.${o.car>=o.mat&&o.car<o.em0+864e5?` Foi carregado depois da matinal, mas não conta como recarga porque o veículo só voltou ao CDD em ${dtF(o.ent)} (outro dia).`:''}`,
     REC:`Carregado em <b>${dtF(o.car)}</b>, no dia da emissão e depois da matinal (${dtF(o.mat)})${o.ent!=null?`, com retorno às ${dtF(o.ent)}`:' — ainda sem retorno registrado (recarga provisória)'} → <b style="color:var(--warn)">RECARGA</b>, fora da conta.${o.prev?` Viagem anterior da placa no dia: mapa ${o.prev.mapa} (carregado ${dtF(o.prev.car)}).`:''}`,
     NG:`Mapa marcado como <b>Não gera carregamento</b>${o.motivo?' (motivo '+esc(o.motivo)+')':''} → fora da conta.`,SC:`Sem fase <b>Carregado</b> no relatório → fora da conta até ser carregado.`}[o.st];
